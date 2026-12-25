@@ -1,0 +1,5 @@
+add_library(ie_render STATIC src/impostor.cpp)
+add_library(ie::render ALIAS ie_render)
+target_include_directories(ie_render PUBLIC include)
+target_link_libraries(ie_render PUBLIC ie::format ie::rhi)
+ie_warnings(ie_render)

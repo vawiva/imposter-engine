@@ -1,0 +1,5 @@
+add_library(ie_doc STATIC src/project.cpp src/history.cpp)
+add_library(ie::doc ALIAS ie_doc)
+target_include_directories(ie_doc PUBLIC include)
+target_link_libraries(ie_doc PUBLIC ie::base PRIVATE ie::format)
+ie_warnings(ie_doc)

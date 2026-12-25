@@ -12,8 +12,8 @@ add_executable(ie_bake_parity unit/test_bake_parity.cpp)
 target_link_libraries(ie_bake_parity PRIVATE ie::bake)
 ie_warnings(ie_bake_parity)
 
-add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_format.cpp unit/test_sceneio.cpp)
-target_link_libraries(ie_unit_tests PRIVATE ie::format ie::sceneio doctest::doctest)
+add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_format.cpp unit/test_sceneio.cpp unit/test_doc.cpp)
+target_link_libraries(ie_unit_tests PRIVATE ie::format ie::sceneio ie::doc doctest::doctest)
 target_compile_definitions(ie_unit_tests PRIVATE IE_REPO_ROOT="${IE_REPO_ROOT}")
 ie_warnings(ie_unit_tests)
 # CLI behaviour on a hostile input: rejected with exit code 1, never a crash.
@@ -123,4 +123,19 @@ if(IE_NODE)
                    ${IE_REPO_ROOT} ${bakedPairs} ${demoBakes})
   set_tests_properties(bake.core_reads PROPERTIES
                        FIXTURES_REQUIRED "baked_demos;baked_hemi-strips;baked_sphere-quad;baked_alpha-cutout;baked_animated" LABELS gpu)
+endif()
+
+# Render conformance (GPU): ie::render draws every conformance case from the reference packs, and
+# again from the C++ bakes of the same sources (phase 2 gate), compared with the reference images.
+add_executable(ie_render_conformance gpu/render_conformance.cpp)
+target_link_libraries(ie_render_conformance PRIVATE ie::render)
+target_compile_definitions(ie_render_conformance PRIVATE _USE_MATH_DEFINES)
+ie_warnings(ie_render_conformance)
+add_test(NAME render.conformance COMMAND ie_render_conformance ${IE_REPO_ROOT} ${CMAKE_SOURCE_DIR}/tests/artifacts/render)
+set_tests_properties(render.conformance PROPERTIES SKIP_RETURN_CODE 77 LABELS gpu)
+if(IE_NODE)
+  add_test(NAME render.conformance_cpp_bakes
+           COMMAND ie_render_conformance ${IE_REPO_ROOT} ${CMAKE_SOURCE_DIR}/tests/artifacts/render-cpp-bakes ${CMAKE_BINARY_DIR}/bakes)
+  set_tests_properties(render.conformance_cpp_bakes PROPERTIES SKIP_RETURN_CODE 77 LABELS gpu
+                       FIXTURES_REQUIRED "baked_hemi-strips;baked_sphere-quad;baked_alpha-cutout;baked_animated")
 endif()
