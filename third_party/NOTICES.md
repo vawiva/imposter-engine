@@ -12,6 +12,8 @@ All versions are pinned by the vcpkg `builtin-baseline` in `vcpkg.json`
 | Dear ImGui (docking) | 1.93.1 | MIT | https://github.com/ocornut/imgui |
 | zlib | 1.4 | Zlib | https://zlib.net |
 | libwebp | 1.6.0 | BSD-3-Clause | https://chromium.googlesource.com/webm/libwebp |
+| cgltf | 1.15 | MIT | https://github.com/jkuhlmann/cgltf |
+| stb_image (stb) | 2026-08-02 | MIT or public domain | https://github.com/nothings/stb |
 | doctest (tests only) | 2.5.3 | MIT | https://github.com/doctest/doctest |
 
 The full license texts ship with each package under `vcpkg_installed/<triplet>/share/<port>/copyright`.

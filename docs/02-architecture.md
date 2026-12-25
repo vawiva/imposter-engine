@@ -177,7 +177,8 @@ MyForest/
 | Dear ImGui (docking branch) | Editor UI | MIT |
 | ImGuizmo | Transform gizmo | MIT |
 | Dawn | WebGPU implementation | BSD-3-Clause |
-| fastgltf (+ simdjson) | glTF parsing | MIT (Apache-2.0/MIT) |
+| cgltf | glTF parsing (phase 2: replaces fastgltf, whose simdjson dependency includes BSL-1.0) | MIT |
+| stb_image | PNG/JPEG textures inside glTF models (size-checked before decoding) | MIT or public domain |
 | meshoptimizer | Simplification, vertex cache | MIT |
 | zlib | Deflate for ZIP and PNG (the ZIP reader/writer and the RGBA8 PNG codec are small ports of `packages/core`, decided in phase 1 instead of miniz + libspng) | zlib |
 | libwebp | Lossless WebP (`exact`) | BSD-3-Clause |

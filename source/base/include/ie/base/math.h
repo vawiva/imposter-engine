@@ -63,6 +63,29 @@ struct FramePoint {
 };
 FramePoint projectToFrame(const Vec3& p, const Vec3& center, double halfExtent, const Basis& b);
 
+/// Unit quaternion (x, y, z, w).
+using Quat = std::array<double, 4>;
+
+/// 4×4 matrix, column-major (m[col*4 + row]) like glTF and three.js.
+struct Mat4 {
+  std::array<double, 16> m{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  static Mat4 identity() { return {}; }
+  /// Translation · rotation · scale.
+  static Mat4 compose(const Vec3& t, const Quat& r, const Vec3& s);
+  Mat4 operator*(const Mat4& b) const;
+  Vec3 transformPoint(const Vec3& p) const;
+  Vec3 transformDirection(const Vec3& v) const;  ///< upper 3×3 only, not normalized
+  double determinant() const;
+  /// Inverse; returns the zero matrix for a singular input (as three.js does).
+  Mat4 inverse() const;
+  /// Inverse-transpose of the upper 3×3 (normal matrix), as a Mat4 without translation.
+  Mat4 normalMatrix() const;
+};
+
+/// Spherical interpolation along the shortest arc (three.js Quaternion.slerpFlat semantics).
+Quat slerp(const Quat& a, const Quat& b, double t);
+Quat normalizeQuat(const Quat& q);
+
 /// 16-bit signed depth: q = round(clamp((z/H + 1)/2, 0, 1)·65535).
 uint16_t encodeDepth(double z, double halfExtent);
 /// z = H·(2q/65535 − 1).

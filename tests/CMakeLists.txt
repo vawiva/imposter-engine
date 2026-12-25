@@ -12,8 +12,8 @@ add_executable(ie_bake_parity unit/test_bake_parity.cpp)
 target_link_libraries(ie_bake_parity PRIVATE ie::bake)
 ie_warnings(ie_bake_parity)
 
-add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_format.cpp)
-target_link_libraries(ie_unit_tests PRIVATE ie::format doctest::doctest)
+add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_format.cpp unit/test_sceneio.cpp)
+target_link_libraries(ie_unit_tests PRIVATE ie::format ie::sceneio doctest::doctest)
 target_compile_definitions(ie_unit_tests PRIVATE IE_REPO_ROOT="${IE_REPO_ROOT}")
 ie_warnings(ie_unit_tests)
 # CLI behaviour on a hostile input: rejected with exit code 1, never a crash.
