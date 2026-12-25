@@ -12,6 +12,18 @@ add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_forma
 target_link_libraries(ie_unit_tests PRIVATE ie::format doctest::doctest)
 target_compile_definitions(ie_unit_tests PRIVATE IE_REPO_ROOT="${IE_REPO_ROOT}")
 ie_warnings(ie_unit_tests)
+# CLI behaviour on a hostile input: rejected with exit code 1, never a crash.
+add_test(NAME cli.rejects_non_pack COMMAND imposter validate ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
+set_tests_properties(cli.rejects_non_pack PROPERTIES WILL_FAIL TRUE)
+
+# Tests that read the Impostor Studio repository (vectors, packs, fixtures, packages/core) run only
+# when IE_REPO_ROOT has it; otherwise they are reported as skipped ("blocked") with the reason.
+if(NOT EXISTS ${IE_REPO_ROOT}/conformance/vectors.json OR NOT EXISTS ${IE_REPO_ROOT}/packages/core/src/index.ts)
+  add_test(NAME unit COMMAND ie_unit_tests "--test-case-exclude=vectors:*,repo:*")
+  add_test(NAME repo.blocked COMMAND ${CMAKE_COMMAND} -E echo "BLOCKED: IE_REPO_ROOT (${IE_REPO_ROOT}) has no conformance/ or packages/core")
+  set_tests_properties(repo.blocked PROPERTIES SKIP_REGULAR_EXPRESSION "BLOCKED")
+  return()
+endif()
 add_test(NAME unit COMMAND ie_unit_tests)
 
 # Cross-producer: the C++ writer's packs must read in packages/core (Node) with identical maps.
@@ -43,7 +55,4 @@ else()
 endif()
 set_tests_properties(cross.core_reads PROPERTIES FIXTURES_REQUIRED cross_packs)
 
-# CLI behaviour on a hostile input: rejected with exit code 1, never a crash.
-add_test(NAME cli.rejects_non_pack COMMAND imposter validate ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
-set_tests_properties(cli.rejects_non_pack PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli.validate_fixture COMMAND imposter validate ${IE_REPO_ROOT}/fixtures/synthetic-impostors.zip)

@@ -103,7 +103,7 @@ TEST_CASE("json: numbers print like JavaScript") {
   for (const auto& [v, want] : cases) CHECK(toJsonText(Json::makeNumber(v)) == want);
 }
 
-TEST_CASE("reference packs read, and C++-written packs read back byte-exactly (png and webp)") {
+TEST_CASE("repo: reference packs read, and C++-written packs read back byte-exactly (png and webp)") {
   for (const char* path : kPacks) {
     CAPTURE(path);
     const auto bytes = readRepoFile(path);
@@ -134,7 +134,7 @@ TEST_CASE("reference packs read, and C++-written packs read back byte-exactly (p
   }
 }
 
-TEST_CASE("1.0.0 fixture migrates in memory") {
+TEST_CASE("repo: 1.0.0 fixture migrates in memory") {
   const auto bytes = readRepoFile("fixtures/synthetic-impostors.zip");
   auto pack = readPack(bytes);
   REQUIRE_MESSAGE(pack, (pack ? "" : pack.error().message));
@@ -154,7 +154,7 @@ TEST_CASE("1.0.0 fixture migrates in memory") {
   CHECK(again->assets[0].maps == pack->assets[0].maps);
 }
 
-TEST_CASE("hostile and invalid packs are rejected with a reason") {
+TEST_CASE("repo: hostile and invalid packs are rejected with a reason") {
   const auto good = readRepoFile(kPacks[3]);
   REQUIRE(readPack(good));
 

@@ -14,7 +14,7 @@ jobs:
         include:
           - { os: windows-2022, preset: win-msvc-debug }
           - { os: ubuntu-24.04, preset: linux-clang-debug }
-          - { os: macos-14, preset: mac-clang-debug }
+          - { os: macos-latest, preset: mac-clang-debug }
     runs-on: ${{ matrix.os }}
     env:
       VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
@@ -29,7 +29,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+          sudo apt-get install -y ninja-build clang libx11-dev libx11-xcb-dev libxrandr-dev libxinerama-dev libxcursor-dev \
             libxi-dev libxext-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev libgl1-mesa-dev \
             mesa-vulkan-drivers autoconf autoconf-archive automake libtool pkg-config
       - name: macOS packages
