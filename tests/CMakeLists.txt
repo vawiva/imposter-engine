@@ -70,3 +70,57 @@ if(IE_NODE)
 endif()
 
 add_test(NAME cli.validate_fixture COMMAND imposter validate ${IE_REPO_ROOT}/fixtures/synthetic-impostors.zip)
+
+# Bake (GPU): export the procedural test assets to .glb, bake the four conformance sources with the
+# reference settings and compare map by map with conformance/packs (TypeScript bakes), then have
+# packages/core read every C++ bake. Exit code 3 from `imposter bake` = no GPU, reported as skipped (blocked).
+if(IE_NODE)
+  set(fixtures ${CMAKE_BINARY_DIR}/fixtures)
+  set(bakes ${CMAKE_BINARY_DIR}/bakes)
+  add_test(NAME bake.export_fixtures
+           COMMAND ${IE_NODE} --experimental-transform-types --no-warnings ${CMAKE_CURRENT_SOURCE_DIR}/cross/export_fixtures.mjs
+                   ${IE_REPO_ROOT} ${fixtures})
+  set_tests_properties(bake.export_fixtures PROPERTIES FIXTURES_SETUP glb_fixtures)
+  add_test(NAME bake.mkdir COMMAND ${CMAKE_COMMAND} -E make_directory ${bakes})
+  set_tests_properties(bake.mkdir PROPERTIES FIXTURES_SETUP bake_dir)
+  set(refBakes
+      "hemi-strips|l-shape|--grid 8 --frame 64 --gutter 4 --projection hemisphere --proxy strips --strips 8"
+      "sphere-quad|material-sampler|--grid 8 --frame 64 --gutter 4 --projection sphere --proxy quad"
+      "alpha-cutout|leaf-cross|--grid 6 --frame 64 --gutter 4 --projection hemisphere --proxy strips --strips 8"
+      "animated|walker|--grid 4 --frame 64 --gutter 4 --projection hemisphere --proxy quad --clip all --fps 10 --max-samples 6")
+  set(bakedPairs)
+  foreach(spec IN LISTS refBakes)
+    string(REPLACE "|" ";" parts "${spec}")
+    list(GET parts 0 pack)
+    list(GET parts 1 fixture)
+    list(GET parts 2 opts)
+    separate_arguments(opts)
+    add_test(NAME bake.ref.${pack} COMMAND imposter bake ${fixtures}/${fixture}.glb ${bakes}/${pack}.zip ${opts}
+                                           --report ${bakes}/${pack}.json)
+    set_tests_properties(bake.ref.${pack} PROPERTIES FIXTURES_REQUIRED "glb_fixtures;bake_dir" FIXTURES_SETUP baked_${pack}
+                                                     SKIP_RETURN_CODE 3 LABELS gpu)
+    add_test(NAME bake.compare.${pack}
+             COMMAND ${IE_NODE} --experimental-transform-types --no-warnings ${CMAKE_CURRENT_SOURCE_DIR}/cross/compare_packs.mjs
+                     ${IE_REPO_ROOT} ${IE_REPO_ROOT}/conformance/packs/${pack}.zip ${bakes}/${pack}.zip)
+    set_tests_properties(bake.compare.${pack} PROPERTIES FIXTURES_REQUIRED baked_${pack} LABELS gpu)
+    list(APPEND bakedPairs ${bakes}/${pack}.zip ${bakes}/${pack}.zip)
+  endforeach()
+  # Every demo asset bakes, and packages/core reads the result (cross-producer, PNG and WebP).
+  set(demoBakes)
+  foreach(demo "Test mesh (asymmetric)" "Broadleaf tree" "Palm tree" "Rock" "Beach house" "Street lamp + bench")
+    string(MAKE_C_IDENTIFIER "${demo}" id)
+    string(TOLOWER "${id}" id)
+    foreach(codec png webp-lossless)
+      add_test(NAME bake.demo.${id}.${codec}
+               COMMAND imposter bake "${fixtures}/demo-${demo}.glb" ${bakes}/demo-${id}.${codec}.zip --codec ${codec} --effort 0)
+      set_tests_properties(bake.demo.${id}.${codec} PROPERTIES FIXTURES_REQUIRED "glb_fixtures;bake_dir" FIXTURES_SETUP baked_demos
+                                                             SKIP_RETURN_CODE 3 LABELS gpu)
+      list(APPEND demoBakes ${bakes}/demo-${id}.${codec}.zip ${bakes}/demo-${id}.${codec}.zip)
+    endforeach()
+  endforeach()
+  add_test(NAME bake.core_reads
+           COMMAND ${IE_NODE} --experimental-transform-types --no-warnings ${CMAKE_CURRENT_SOURCE_DIR}/cross/core_reads.mjs
+                   ${IE_REPO_ROOT} ${bakedPairs} ${demoBakes})
+  set_tests_properties(bake.core_reads PROPERTIES
+                       FIXTURES_REQUIRED "baked_demos;baked_hemi-strips;baked_sphere-quad;baked_alpha-cutout;baked_animated" LABELS gpu)
+endif()

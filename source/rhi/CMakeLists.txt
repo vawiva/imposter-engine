@@ -1,0 +1,5 @@
+add_library(ie_rhi STATIC src/device.cpp)
+add_library(ie::rhi ALIAS ie_rhi)
+target_include_directories(ie_rhi PUBLIC include)
+target_link_libraries(ie_rhi PUBLIC ie::base dawn::webgpu_dawn)
+ie_warnings(ie_rhi)

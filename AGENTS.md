@@ -11,8 +11,8 @@ delivering them to **Three.js, Flax Engine and Godot 4** (Unity and Unreal later
 dedicated impostor editor, **not a general game engine**: no scripting, physics, audio or game
 builds.
 
-Current status: **phase 1** (`ie::base`, `ie::format` and the `imposter` CLI work; fuzzing and
-CI are still open; phase 0 spikes are blocked; see `docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
+Current status: **phase 2** (format, glTF import, GPU bake and the `imposter` CLI work; CI, the
+phase 0 spikes and render-case checks of C++ bakes are open; see `docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
 phase by phase following `docs/05-roadmap.md`. Never describe a planned feature as existing.
 
 Read in this order before writing code:
@@ -123,6 +123,7 @@ ctest --preset win-msvc-debug              # GPU smoke test, unit (vectors, pack
 build\win-msvc-debug\bin\imposter.exe validate %IE_REPO_ROOT%\conformance\packs\<pack>.zip
 build\win-msvc-debug\bin\imposter.exe info <pack.zip>
 build\win-msvc-debug\bin\imposter.exe convert <in.zip> <out.zip> --codec webp-lossless
+build\win-msvc-debug\bin\imposter.exe bake <model.glb> <out.zip> --preset balanced --report report.json
 build\win-msvc-debug\bin\ImposterEngine.exe
 ```
 

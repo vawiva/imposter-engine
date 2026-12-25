@@ -13,6 +13,8 @@
 
 namespace ie::bake {
 
+using base::Result;
+
 using format::Band;
 using format::kMapKinds;
 using format::MapKind;

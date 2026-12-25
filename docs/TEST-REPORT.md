@@ -34,3 +34,17 @@ investigating for RenderDoc comparisons.
 | `cli.validate_fixture`, `cli.rejects_non_pack` (exit code 1, no crash) | **Pass** |
 | Fuzzing, 1 h per parser target | **Not run yet** |
 | CI on Linux/macOS | **Fail/blocked**: first run (`c3346bb`) failed at Linux configure; the macOS job was cancelled before starting. Investigating. |
+
+## 2026-12-25 — Phase 2 (sceneio, rhi, bake, `imposter bake`), first results
+
+**Machine:** as above. Build: `win-msvc-debug`. **GPU: NVIDIA GeForce RTX 4060 Ti, D3D12, driver
+32.0.16.1088 (hardware).** All bake numbers below come from this debug build.
+
+| Check | Result |
+|---|---|
+| `unit`: glTF import of DamagedHelmet (15 452 triangles), a multi-file glTF, the Fox walk cycle (skinned), all 24 lab models; URI escaping the model folder, junk file, unsupported required extension, empty scene rejected | **Pass** (27 cases, 9435 assertions) |
+| `bake.imageops_parity`: C++ resolve/dilate/bands vs `packages/core` on random captures | **Pass**: 0 bytes differ in 4 cases |
+| `bake.compare.*`: C++ bakes of the 4 conformance sources (exported from `packages/test-assets`) vs the TypeScript-baked `conformance/packs` (WebGL2), same settings | **Pass**: coverage mismatch 0.21 % (hemi-strips), 0.38 % (sphere-quad), 0.21 % (alpha-cutout), 0.73 % (animated, 288 frames); mean albedo Δ ≤ 0.06/255, mean normal Δ ≤ 0.80/255, depth mean Δ ≤ 0.09/256 of the 16-bit range |
+| `bake.demo.*` + `bake.core_reads`: all 6 demo assets baked to PNG and WebP packs; these and the 4 reference bakes read by `packages/core` `readPack` | **Pass** (16 packs) |
+| Bake times (debug build, balanced preset unless noted) | DamagedHelmet 64 frames 2.29 s + 1.27 s PNG encode; walker 288 frames 1.49 s; l-shape 64 frames 0.77 s |
+| Render cases drawn from C++-baked packs vs references | **Not run**: needs the impostor renderer (P5) or a headless TypeScript runtime |

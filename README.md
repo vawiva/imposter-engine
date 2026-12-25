@@ -8,7 +8,8 @@ a properties panel and a bake queue. Supported engines in v1: **Three.js**, **Fl
 > **Status: phase 1.** Working today: the build skeleton (CMake presets, vcpkg, a headless Dawn
 > triangle test, an empty SDL3 + ImGui docking window), `ie::base` (view math, runtime functions),
 > `ie::format` (read, validate, migrate and write `impostors.zip`, PNG and lossless WebP) and the
-> `imposter` CLI (`validate`, `info`, `convert`). Everything else in these documents is design, and
+> `imposter` CLI (`validate`, `info`, `convert`, `bake`), `ie::sceneio` (glTF import, skinning,
+> animation) and `ie::bake` (GPU capture through Dawn, matching the TypeScript baker's output). Everything else in these documents is design, and
 > every number in them is a target, not a measurement. Results: [docs/TEST-REPORT.md](docs/TEST-REPORT.md).
 
 ImposterEngine is a separate product line inside this repository. It shares exactly one thing
