@@ -11,8 +11,8 @@ delivering them to **Three.js, Flax Engine and Godot 4** (Unity and Unreal later
 dedicated impostor editor, **not a general game engine**: no scripting, physics, audio or game
 builds.
 
-Current status: **phase 0** (build skeleton, Dawn headless triangle, empty editor window; see
-`docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
+Current status: **phase 1** (`ie::base`, `ie::format` and the `imposter` CLI work; fuzzing and
+CI are still open; phase 0 spikes are blocked; see `docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
 phase by phase following `docs/05-roadmap.md`. Never describe a planned feature as existing.
 
 Read in this order before writing code:
@@ -113,13 +113,16 @@ Install:
 After moving the repository: delete any copied `node_modules` folders, then run `npm ci` at the
 repository root. Never commit build outputs (`imposter-engine/build/`, `out/`, `.vs/`).
 
-Commands (keep in sync with `CMakePresets.json`). `imposter.exe` arrives in phase 1:
+Commands (keep in sync with `CMakePresets.json`):
 
 ```
 cd imposter-engine
 cmake --preset win-msvc-debug
 cmake --build --preset win-msvc-debug
-ctest --preset win-msvc-debug              # gpu.hello_triangle today; unit + cross-producer tests later
+ctest --preset win-msvc-debug              # GPU smoke test, unit (vectors, packs, fixtures), cross-producer
+build\win-msvc-debug\bin\imposter.exe validate %IE_REPO_ROOT%\conformance\packs\<pack>.zip
+build\win-msvc-debug\bin\imposter.exe info <pack.zip>
+build\win-msvc-debug\bin\imposter.exe convert <in.zip> <out.zip> --codec webp-lossless
 build\win-msvc-debug\bin\ImposterEngine.exe
 ```
 

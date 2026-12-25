@@ -40,6 +40,14 @@ if(WIN32)
        DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 endif()
 
+if(NOT MSVC)
+  # Float32 dither and double math must match the reference op by op (no fused multiply-add).
+  add_compile_options(-ffp-contract=off)
+endif()
+
 enable_testing()
+add_subdirectory(source/base)
+add_subdirectory(source/format)
+add_subdirectory(source/cli)
 add_subdirectory(source/editor)
 add_subdirectory(tests)

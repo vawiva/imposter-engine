@@ -19,3 +19,18 @@ vcpkg baseline `93b43bed`. Build: `win-msvc-debug`. Backend: **D3D12** (hardware
 Error: 87` (D3D11 backend) and `vulkan-1.dll Windows Error: 87` (Vulkan backend) on start. D3D12,
 the Windows target backend, works. Vulkan on Windows is not needed for v1 but is worth
 investigating for RenderDoc comparisons.
+
+## 2026-12-25 — Phase 1 (`ie::base`, `ie::format`, `imposter` CLI)
+
+**Machine:** as above. Build: `win-msvc-debug`. `IE_REPO_ROOT=C:\Users\Admin\old-ti`, Node 24.20.
+
+| Check | Result |
+|---|---|
+| `unit`: `conformance/vectors.json`, all 13 categories (1e-6 double; integers and float32 dither values exact) | **Pass** (doctest: 21 cases, 4163 assertions) |
+| `unit`: the 4 reference packs read (1.1.0); the 1.0.0 fixture reads and migrates in memory | **Pass** |
+| `unit`: C++ write → C++ read round trip, PNG (1.1.0) and lossless WebP (1.2.0), every map byte-identical | **Pass** |
+| `unit`: rejections: wrong version, unknown property, 1.2 field in 1.1, tileSize arithmetic, digest mismatch, flipped byte, truncated archive, archive and decode budgets, unsafe entry names, strict JSON, WebP lossy/extra chunk, PNG pixel limit | **Pass** |
+| `cross.core_reads`: 8 packs written by `imposter convert` (4 reference packs × PNG/WebP) read by `packages/core` `readPack` with every map and silhouette identical to the reference pack | **Pass** (8/8) |
+| `cli.validate_fixture`, `cli.rejects_non_pack` (exit code 1, no crash) | **Pass** |
+| Fuzzing, 1 h per parser target | **Not run yet** |
+| CI on Linux/macOS | **Fail/blocked**: first run (`c3346bb`) failed at Linux configure; the macOS job was cancelled before starting. Investigating. |

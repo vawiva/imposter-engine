@@ -5,10 +5,20 @@
   "builtin-baseline": "93b43bed9b476f9a4d0b49137cb3f419073f2dfe",
   "dependencies": [
     "dawn",
+    "doctest",
+    {
+      "name": "libwebp",
+      "default-features": false
+    },
     "sdl3",
+    "zlib",
     {
       "name": "imgui",
-      "features": ["docking-experimental", "sdl3-binding", "webgpu-binding"]
+      "features": [
+        "docking-experimental",
+        "sdl3-binding",
+        "webgpu-binding"
+      ]
     }
   ]
 }

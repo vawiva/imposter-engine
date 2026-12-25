@@ -5,8 +5,10 @@ to game engines. Its workspace is engine-style: docked panels, a content browser
 a properties panel and a bake queue. Supported engines in v1: **Three.js**, **Flax Engine** and
 **Godot 4**. Unity and Unreal Engine are later options, and nothing in this design blocks them.
 
-> **Status: phase 0.** The build skeleton exists: CMake presets, vcpkg, a headless Dawn triangle
-> test and an empty SDL3 + ImGui docking window. Everything else in these documents is design, and
+> **Status: phase 1.** Working today: the build skeleton (CMake presets, vcpkg, a headless Dawn
+> triangle test, an empty SDL3 + ImGui docking window), `ie::base` (view math, runtime functions),
+> `ie::format` (read, validate, migrate and write `impostors.zip`, PNG and lossless WebP) and the
+> `imposter` CLI (`validate`, `info`, `convert`). Everything else in these documents is design, and
 > every number in them is a target, not a measurement. Results: [docs/TEST-REPORT.md](docs/TEST-REPORT.md).
 
 ImposterEngine is a separate product line inside this repository. It shares exactly one thing

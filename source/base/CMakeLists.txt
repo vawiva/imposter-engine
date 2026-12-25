@@ -1,0 +1,5 @@
+add_library(ie_base STATIC src/math.cpp src/runtime.cpp src/sha256.cpp)
+add_library(ie::base ALIAS ie_base)
+target_include_directories(ie_base PUBLIC include)
+target_compile_features(ie_base PUBLIC cxx_std_20)
+ie_warnings(ie_base)

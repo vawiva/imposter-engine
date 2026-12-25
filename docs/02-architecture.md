@@ -179,10 +179,8 @@ MyForest/
 | Dawn | WebGPU implementation | BSD-3-Clause |
 | fastgltf (+ simdjson) | glTF parsing | MIT (Apache-2.0/MIT) |
 | meshoptimizer | Simplification, vertex cache | MIT |
-| miniz | ZIP + deflate | MIT |
-| libspng + zlib | PNG with exact bytes | BSD-2-Clause, zlib |
+| zlib | Deflate for ZIP and PNG (the ZIP reader/writer and the RGBA8 PNG codec are small ports of `packages/core`, decided in phase 1 instead of miniz + libspng) | zlib |
 | libwebp | Lossless WebP (`exact`) | BSD-3-Clause |
-| glm | Vector math (double for CPU reference paths) | MIT |
 | doctest | Unit tests | MIT |
 | Tracy (optional build) | Profiling | BSD-3-Clause |
 | A bundled UI font | Text | SIL OFL 1.1 |
