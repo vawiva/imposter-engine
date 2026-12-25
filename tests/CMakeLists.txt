@@ -139,3 +139,14 @@ if(IE_NODE)
   set_tests_properties(render.conformance_cpp_bakes PROPERTIES SKIP_RETURN_CODE 77 LABELS gpu
                        FIXTURES_REQUIRED "baked_hemi-strips;baked_sphere-quad;baked_alpha-cutout;baked_animated")
 endif()
+
+# Editor gate (roadmap P3): scripted import -> bake -> compare -> save -> reopen identical, and no
+# frame over 50 ms during the bake. Opens a real window; 77 = no display or GPU (skipped/blocked).
+foreach(spec "helmet|${IE_REPO_ROOT}/apps/lab/public/models/DamagedHelmet/DamagedHelmet.glb"
+             "fox|${IE_REPO_ROOT}/apps/lab/public/models/Fox/Fox.glb")
+  string(REPLACE "|" ";" parts "${spec}")
+  list(GET parts 0 name)
+  list(GET parts 1 model)
+  add_test(NAME editor.autotest.${name} COMMAND ImposterEngine --autotest ${model} ${CMAKE_BINARY_DIR}/autotest-${name})
+  set_tests_properties(editor.autotest.${name} PROPERTIES SKIP_RETURN_CODE 77 LABELS "gpu;editor" RUN_SERIAL TRUE)
+endforeach()

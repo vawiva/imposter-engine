@@ -11,8 +11,9 @@ delivering them to **Three.js, Flax Engine and Godot 4** (Unity and Unreal later
 dedicated impostor editor, **not a general game engine**: no scripting, physics, audio or game
 builds.
 
-Current status: **phase 2** (format, glTF import, GPU bake and the `imposter` CLI work; CI, the
-phase 0 spikes and render-case checks of C++ bakes are open; see `docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
+Current status: **phase 3** (format, glTF import, GPU bake, conformance-checked impostor renderer,
+`imposter` CLI and the editor shell work; CI and the phase 0 engine spikes are open; see
+`docs/TEST-REPORT.md`). The documents in `docs/` describe the target. Code is created
 phase by phase following `docs/05-roadmap.md`. Never describe a planned feature as existing.
 
 Read in this order before writing code:

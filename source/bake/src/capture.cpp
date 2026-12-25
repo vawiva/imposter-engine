@@ -176,6 +176,7 @@ wgpu::AddressMode addressOf(sceneio::Wrap w) {
 struct CaptureRenderer::Impl {
   rhi::Device* dev = nullptr;
   const sceneio::Model* model = nullptr;
+  std::shared_ptr<const PreparedTextures> prepared;
   wgpu::ShaderModule module;
   wgpu::BindGroupLayout frameLayout, matLayout;
   wgpu::PipelineLayout pipelineLayout;
@@ -199,6 +200,7 @@ struct CaptureRenderer::Impl {
   CaptureContext ctx;
   std::array<wgpu::Texture, kMapKinds> targets;
   wgpu::Texture depth;
+  std::array<wgpu::Texture, kMapKinds> previewScratch;  // depth/orm/emissive targets of the viewport pass
 
   Result<wgpu::RenderPipeline> pipeline(int key) {
     if (auto it = pipelines.find(key); it != pipelines.end()) return it->second;
@@ -240,7 +242,15 @@ struct CaptureRenderer::Impl {
   wgpu::Texture uploadTexture(int index, bool srgb) {
     if (auto it = textures.find({index, srgb}); it != textures.end()) return it->second;
     const sceneio::Texture& t = model->textures[size_t(index)];
-    const auto levels = mipChain(t, srgb, t.mipmaps);
+    std::vector<std::vector<uint8_t>> local;
+    const std::vector<std::vector<uint8_t>>* found = nullptr;
+    if (prepared)
+      if (auto it = prepared->mips.find({index, srgb}); it != prepared->mips.end()) found = &it->second;
+    if (!found) {
+      local = mipChain(t, srgb, t.mipmaps);
+      found = &local;
+    }
+    const auto& levels = *found;
     wgpu::TextureDescriptor td{};
     td.size = {t.width, t.height, 1};
     td.format = srgb ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm;
@@ -352,10 +362,26 @@ CaptureRenderer::CaptureRenderer(CaptureRenderer&&) noexcept = default;
 CaptureRenderer& CaptureRenderer::operator=(CaptureRenderer&&) noexcept = default;
 CaptureRenderer::~CaptureRenderer() = default;
 
-Result<CaptureRenderer> CaptureRenderer::create(rhi::Device& device, const sceneio::Model& model) {
+std::shared_ptr<const PreparedTextures> prepareTextures(const sceneio::Model& model) {
+  auto out = std::make_shared<PreparedTextures>();
+  for (const sceneio::Material& m : model.materials) {
+    const std::pair<const TextureRef*, bool> uses[] = {{&m.baseColorTexture, true}, {&m.metallicRoughnessTexture, false}, {&m.normalTexture, false},
+                                                       {&m.occlusionTexture, false}, {&m.emissiveTexture, true}};
+    for (const auto& [r, srgb] : uses) {
+      if (!r->valid() || size_t(r->texture) >= model.textures.size() || out->mips.count({r->texture, srgb})) continue;
+      const sceneio::Texture& t = model.textures[size_t(r->texture)];
+      out->mips[{r->texture, srgb}] = mipChain(t, srgb, t.mipmaps);
+    }
+  }
+  return out;
+}
+
+Result<CaptureRenderer> CaptureRenderer::create(rhi::Device& device, const sceneio::Model& model,
+                                                std::shared_ptr<const PreparedTextures> prepared) {
   auto im = std::make_unique<Impl>();
   im->dev = &device;
   im->model = &model;
+  im->prepared = std::move(prepared);
   const wgpu::Device& d = device.get();
   wgpu::ShaderSourceWGSL wgsl{};
   wgsl.code = kShader;
@@ -425,6 +451,30 @@ Result<CaptureRenderer> CaptureRenderer::create(rhi::Device& device, const scene
   if (const std::string e = device.takeError(); !e.empty()) return fail("capture setup: " + e);
   for (int key = 0; key < 3; ++key) IE_TRY(im->pipeline(key));
   return CaptureRenderer(std::move(im));
+}
+
+void CaptureRenderer::setModel(const sceneio::Model& model, std::shared_ptr<const PreparedTextures> prepared) {
+  Impl& im = *impl_;
+  im.model = &model;
+  im.prepared = std::move(prepared);
+  im.textures.clear();
+  im.samplers.clear();
+  im.matGroups.clear();
+  im.draws.clear();
+}
+
+bool CaptureRenderer::uploadNextTexture() {
+  Impl& im = *impl_;
+  for (const sceneio::Material& m : im.model->materials) {
+    const std::pair<const TextureRef*, bool> uses[] = {{&m.baseColorTexture, true}, {&m.metallicRoughnessTexture, false}, {&m.normalTexture, false},
+                                                       {&m.occlusionTexture, false}, {&m.emissiveTexture, true}};
+    for (const auto& [r, srgb] : uses) {
+      if (!r->valid() || size_t(r->texture) >= im.model->textures.size() || im.textures.count({r->texture, srgb})) continue;
+      im.uploadTexture(r->texture, srgb);
+      return true;
+    }
+  }
+  return false;
 }
 
 Result<void> CaptureRenderer::beginPose(const sceneio::PosedScene& pose, const CaptureContext& ctx) {
@@ -537,6 +587,62 @@ Result<FrameCapture> CaptureRenderer::capture(const base::Vec3& dir, const base:
     IE_TRY_ASSIGN(out.maps[size_t(k)], im.dev->readRgba8(im.targets[size_t(k)], uint32_t(c.size), uint32_t(c.size)));
   }
   return out;
+}
+
+Result<void> CaptureRenderer::renderView(const base::Mat4& viewProj, const base::Vec3& eye, const wgpu::Texture& albedo,
+                                         const wgpu::Texture& normal, const wgpu::Texture& depth, uint32_t width, uint32_t height) {
+  Impl& im = *impl_;
+  const wgpu::Device& d = im.dev->get();
+  FrameUniform fu{};
+  for (int i = 0; i < 16; ++i) fu.viewProj[i] = float(viewProj.m[size_t(i)]);
+  const CaptureContext& c = im.ctx;
+  fu.center[0] = float(c.center[0]), fu.center[1] = float(c.center[1]), fu.center[2] = float(c.center[2]), fu.center[3] = float(c.halfExtent);
+  const base::Vec3 toEye{eye[0] - c.center[0], eye[1] - c.center[1], eye[2] - c.center[2]};
+  const base::Vec3 dir = base::normalize(toEye) ? *base::normalize(toEye) : base::Vec3{0, 0, 1};
+  fu.dir[0] = float(dir[0]), fu.dir[1] = float(dir[1]), fu.dir[2] = float(dir[2]);
+  d.GetQueue().WriteBuffer(im.frameBuffer, 0, &fu, sizeof fu);
+  for (int k = 2; k < kMapKinds; ++k) {
+    auto& t = im.previewScratch[size_t(k)];
+    if (!t || t.GetWidth() != width || t.GetHeight() != height) {
+      wgpu::TextureDescriptor td{};
+      td.size = {width, height, 1};
+      td.format = wgpu::TextureFormat::RGBA8Unorm;
+      td.usage = wgpu::TextureUsage::RenderAttachment;
+      t = d.CreateTexture(&td);
+    }
+  }
+  std::array<wgpu::RenderPassColorAttachment, kMapKinds> ca{};
+  for (int k = 0; k < kMapKinds; ++k) {
+    const wgpu::Texture& t = k == 0 ? albedo : k == 1 ? normal : im.previewScratch[size_t(k)];
+    ca[size_t(k)].view = t.CreateView();
+    ca[size_t(k)].loadOp = wgpu::LoadOp::Clear;
+    ca[size_t(k)].storeOp = k < 2 ? wgpu::StoreOp::Store : wgpu::StoreOp::Discard;
+    ca[size_t(k)].clearValue = {0, 0, 0, 0};
+  }
+  wgpu::RenderPassDepthStencilAttachment da{};
+  da.view = depth.CreateView();
+  da.depthLoadOp = wgpu::LoadOp::Clear;
+  da.depthStoreOp = wgpu::StoreOp::Store;
+  da.depthClearValue = 1.0f;
+  wgpu::RenderPassDescriptor rp{};
+  rp.colorAttachmentCount = kMapKinds;
+  rp.colorAttachments = ca.data();
+  rp.depthStencilAttachment = &da;
+  wgpu::CommandEncoder enc = d.CreateCommandEncoder();
+  wgpu::RenderPassEncoder pass = enc.BeginRenderPass(&rp);
+  pass.SetBindGroup(0, im.frameGroup);
+  for (const Impl::Draw& draw : im.draws) {
+    pass.SetPipeline(im.pipelines[draw.pipeline]);
+    pass.SetBindGroup(1, im.matGroups[draw.group]);
+    pass.SetVertexBuffer(0, draw.vertices);
+    pass.SetIndexBuffer(draw.indices, wgpu::IndexFormat::Uint32);
+    pass.DrawIndexed(draw.indexCount);
+  }
+  pass.End();
+  wgpu::CommandBuffer cmd = enc.Finish();
+  d.GetQueue().Submit(1, &cmd);
+  if (const std::string e = im.dev->takeError(); !e.empty()) return fail("mesh preview: " + e);
+  return {};
 }
 
 }  // namespace ie::bake

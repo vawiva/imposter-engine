@@ -409,75 +409,99 @@ Result<ImpostorRenderer> ImpostorRenderer::create(rhi::Device& device) {
   return ImpostorRenderer(std::move(im));
 }
 
-Result<void> ImpostorRenderer::setAsset(const format::NeutralAsset& a) {
-  Impl& im = *impl_;
-  const wgpu::Device& d = im.dev->get();
+Result<std::shared_ptr<const PreparedImpostor>> prepareImpostor(const format::NeutralAsset& a, uint32_t maxTextureSize) {
   const int N = a.gridSize, T = a.tileSize();
   const int views = N * N;
-  if (a.frameCount % views != 0) return fail("frame count is not a multiple of the view count");
-  const uint32_t layers = uint32_t(a.frameCount / views), size = uint32_t(N * T);
-  if (size > im.dev->info().maxTextureDimension2D) return fail("the asset's pose layer is larger than the GPU texture limit");
+  if (views <= 0 || a.frameCount % views != 0) return fail("frame count is not a multiple of the view count");
+  auto out = std::make_shared<PreparedImpostor>();
+  out->layers = uint32_t(a.frameCount / views);
+  out->size = uint32_t(N * T);
+  const uint32_t size = out->size, layers = out->layers;
+  if (size > maxTextureSize) return fail("the asset's pose layer is larger than the GPU texture limit");
   const size_t tileBytes = size_t(T) * T * 4, layerBytes = size_t(size) * size * 4;
-  // One layer per pose, view v as tile (v mod N, v div N) (§2).
-  // Colour maps get a full mip chain (box filter; sRGB averaged in linear light, like GPU mipmap
-  // generation); depth is fetched exactly and has one level.
-  const auto upload = [&](const std::vector<uint8_t>& frames, wgpu::TextureFormat format, bool mips) {
-    const bool srgb = format == wgpu::TextureFormat::RGBA8UnormSrgb;
-    uint32_t levels = 1;
-    if (mips)
-      for (uint32_t s = size; s > 1; s /= 2) ++levels;
-    wgpu::TextureDescriptor td{};
-    td.size = {size, size, layers};
-    td.format = format;
-    td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
-    td.mipLevelCount = levels;
-    wgpu::Texture tex = d.CreateTexture(&td);
-    std::vector<uint8_t> layer(layerBytes);
-    for (uint32_t l = 0; l < layers; ++l) {
+  using format::MapKind;
+  const MapKind kinds[4] = {MapKind::Albedo, MapKind::Normal, MapKind::Depth, MapKind::Orm};
+  for (int mi = 0; mi < 4; ++mi) {
+    const auto& frames = a.maps[size_t(kinds[mi])];
+    if (frames.size() != size_t(a.frameCount) * tileBytes) return fail("map data has the wrong size");
+    const bool srgb = mi == 0, mips = mi != 2;
+    // One layer per pose, view v as tile (v mod N, v div N) (§2).
+    std::vector<uint8_t> level(layerBytes * layers);
+    for (uint32_t l = 0; l < layers; ++l)
       for (int v = 0; v < views; ++v) {
         const uint8_t* src = frames.data() + (size_t(l) * views + size_t(v)) * tileBytes;
         const size_t x0 = size_t(v % N) * T, y0 = size_t(v / N) * T;
-        for (int y = 0; y < T; ++y) std::memcpy(layer.data() + ((y0 + size_t(y)) * size + x0) * 4, src + size_t(y) * T * 4, size_t(T) * 4);
+        for (int y = 0; y < T; ++y)
+          std::memcpy(level.data() + l * layerBytes + ((y0 + size_t(y)) * size + x0) * 4, src + size_t(y) * T * 4, size_t(T) * 4);
       }
-      std::vector<uint8_t> level = layer;
-      uint32_t s = size;
-      for (uint32_t m = 0; m < levels; ++m) {
-        wgpu::TexelCopyTextureInfo dst{};
-        dst.texture = tex;
-        dst.mipLevel = m;
-        dst.origin = {0, 0, l};
-        wgpu::TexelCopyBufferLayout lay{};
-        lay.bytesPerRow = s * 4;
-        lay.rowsPerImage = s;
-        const wgpu::Extent3D ext{s, s, 1};
-        d.GetQueue().WriteTexture(&dst, level.data(), level.size(), &lay, &ext);
-        if (m + 1 == levels) break;
-        const uint32_t ns = std::max(1u, s / 2);
-        std::vector<uint8_t> next(size_t(ns) * ns * 4);
+    auto& chain = out->levels[size_t(mi)];
+    uint32_t s = size;
+    for (;;) {
+      chain.push_back(level);
+      if (!mips || s <= 1) break;
+      // Box filter; sRGB averaged in linear light, like GPU mipmap generation.
+      const uint32_t ns = std::max(1u, s / 2);
+      std::vector<uint8_t> next(size_t(ns) * ns * 4 * layers);
+      for (uint32_t l = 0; l < layers; ++l) {
+        const uint8_t* src = level.data() + size_t(l) * s * s * 4;
+        uint8_t* dst = next.data() + size_t(l) * ns * ns * 4;
         for (uint32_t y = 0; y < ns; ++y)
           for (uint32_t x = 0; x < ns; ++x)
             for (int c = 0; c < 4; ++c) {
               double acc = 0;
               for (uint32_t k = 0; k < 4; ++k) {
                 const uint32_t sx = std::min(s - 1, x * 2 + (k & 1)), sy = std::min(s - 1, y * 2 + (k >> 1));
-                const double v = level[(size_t(sy) * s + sx) * 4 + size_t(c)] / 255.0;
+                const double v = src[(size_t(sy) * s + sx) * 4 + size_t(c)] / 255.0;
                 acc += srgb && c < 3 ? (v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4)) : v;
               }
               acc /= 4;
               if (srgb && c < 3) acc = acc <= 0.0031308 ? acc * 12.92 : 1.055 * std::pow(acc, 1 / 2.4) - 0.055;
-              next[(size_t(y) * ns + x) * 4 + size_t(c)] = uint8_t(std::floor(std::clamp(acc, 0.0, 1.0) * 255 + 0.5));
+              dst[(size_t(y) * ns + x) * 4 + size_t(c)] = uint8_t(std::floor(std::clamp(acc, 0.0, 1.0) * 255 + 0.5));
             }
-        level = std::move(next);
-        s = ns;
       }
+      level = std::move(next);
+      s = ns;
+    }
+  }
+  out->meta = a;
+  for (auto& m : out->meta.maps) m.clear();
+  return std::shared_ptr<const PreparedImpostor>(std::move(out));
+}
+
+Result<void> ImpostorRenderer::setAsset(const format::NeutralAsset& a) {
+  IE_TRY_ASSIGN(const auto prepared, prepareImpostor(a, impl_->dev->info().maxTextureDimension2D));
+  return setAsset(*prepared);
+}
+
+Result<void> ImpostorRenderer::setAsset(const PreparedImpostor& p) {
+  Impl& im = *impl_;
+  const wgpu::Device& d = im.dev->get();
+  if (p.size > im.dev->info().maxTextureDimension2D) return fail("the asset's pose layer is larger than the GPU texture limit");
+  const auto upload = [&](const std::vector<std::vector<uint8_t>>& levels, wgpu::TextureFormat format) {
+    wgpu::TextureDescriptor td{};
+    td.size = {p.size, p.size, p.layers};
+    td.format = format;
+    td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+    td.mipLevelCount = uint32_t(levels.size());
+    wgpu::Texture tex = d.CreateTexture(&td);
+    uint32_t s = p.size;
+    for (uint32_t m = 0; m < levels.size(); ++m) {
+      wgpu::TexelCopyTextureInfo dst{};
+      dst.texture = tex;
+      dst.mipLevel = m;
+      wgpu::TexelCopyBufferLayout lay{};
+      lay.bytesPerRow = s * 4;
+      lay.rowsPerImage = s;
+      const wgpu::Extent3D ext{s, s, p.layers};
+      d.GetQueue().WriteTexture(&dst, levels[m].data(), levels[m].size(), &lay, &ext);
+      s = std::max(1u, s / 2);
     }
     return tex;
   };
-  using format::MapKind;
-  const wgpu::Texture albedo = upload(a.maps[size_t(MapKind::Albedo)], wgpu::TextureFormat::RGBA8UnormSrgb, true);
-  const wgpu::Texture normal = upload(a.maps[size_t(MapKind::Normal)], wgpu::TextureFormat::RGBA8Unorm, true);
-  const wgpu::Texture depth = upload(a.maps[size_t(MapKind::Depth)], wgpu::TextureFormat::RGBA8Unorm, false);
-  const wgpu::Texture orm = upload(a.maps[size_t(MapKind::Orm)], wgpu::TextureFormat::RGBA8Unorm, true);
+  const wgpu::Texture albedo = upload(p.levels[0], wgpu::TextureFormat::RGBA8UnormSrgb);
+  const wgpu::Texture normal = upload(p.levels[1], wgpu::TextureFormat::RGBA8Unorm);
+  const wgpu::Texture depth = upload(p.levels[2], wgpu::TextureFormat::RGBA8Unorm);
+  const wgpu::Texture orm = upload(p.levels[3], wgpu::TextureFormat::RGBA8Unorm);
   wgpu::TextureViewDescriptor vd{};
   vd.dimension = wgpu::TextureViewDimension::e2DArray;
   wgpu::BindGroupEntry e[6] = {};
@@ -496,8 +520,7 @@ Result<void> ImpostorRenderer::setAsset(const format::NeutralAsset& a) {
   gd.entryCount = 6;
   gd.entries = e;
   im.group = d.CreateBindGroup(&gd);
-  im.meta = a;
-  for (auto& m : im.meta.maps) m.clear();
+  im.meta = p.meta;
   if (const std::string err = im.dev->takeError(); !err.empty()) return fail("uploading the impostor failed: " + err);
   im.ready = true;
   return {};

@@ -77,3 +77,21 @@ are regenerated from the seeds. This deviates from "corpus kept in the repo" (ar
 
 The worst case (`hemi-strips-az215-el75-albedo`) sits close to the 4 % bad-pixel limit. Not yet
 implemented in `ie::render`: strip proxies, LOD dither windows, clip cross-fades, emissive output.
+
+## 2026-12-25 — Phase 3 (editor shell)
+
+**Machine:** as above; `win-msvc-debug` build (debug Dawn), view and bake devices both on the
+RTX 4060 Ti, D3D12, driver 32.0.16.1088, vsync on.
+
+| Check | Result |
+|---|---|
+| `editor.autotest.helmet`: scripted import → bake → compare (both renders drawn) → save → reopen; reopened project equal, cached pack byte-identical | **Pass**; worst frame during the bake 37.8–39.8 ms (limit 50 ms) |
+| `editor.autotest.fox`: same with a skinned, animated model | **Pass**; worst frame 40.9–41.3 ms |
+| Manual: editor opened on the saved projects, maximized on a 2560×1340 desktop, compare view of mesh and impostor | **Pass** (screenshots `tests/artifacts/editor_p3.png`, `editor_p3_fox.png`) |
+| `unit` (now incl. ie::doc: undo, gestures, dirty state, project files) | **Pass** (32 cases, 9475 assertions) |
+
+Found and fixed on the way: pipeline compilation (~470 ms) and texture mip building on the UI
+thread when a model was first shown; the swapchain not following a maximize (validation error).
+Frame steps over 40 ms are logged ("slow frame step"); opening a project still frees the previous
+project's buffers on the UI thread (~180 ms in the debug build; outside bakes).
+Not tested yet: release build frame times, macOS/Linux, keyboard-only use, high-contrast theme.

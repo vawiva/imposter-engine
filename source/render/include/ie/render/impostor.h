@@ -9,7 +9,9 @@
 // and depth, the same encoding the mesh preview writes, so one lighting pass shades both.
 // Not yet implemented here: strip proxies, LOD dither windows, clip cross-fades, emissive output. Not thread-safe; tied to one rhi::Device.
 
+#include <array>
 #include <memory>
+#include <vector>
 
 #include "ie/base/math.h"
 #include "ie/format/pack.h"
@@ -47,6 +49,16 @@ struct Instance {
 /// Unlit debug views of §10 (written into the albedo target, display-encoded).
 enum class DebugView { None = 0, Albedo = 1, Normal = 2, Position = 3, Orm = 4 };
 
+/// CPU-side re-pack of an asset into pose layers with mip chains (§2), buildable on any thread so a
+/// UI thread only uploads. Maps: albedo, normal, depth (one level), ORM.
+struct PreparedImpostor {
+  format::NeutralAsset meta;  ///< asset parameters; maps cleared
+  uint32_t size = 0, layers = 0;
+  std::array<std::vector<std::vector<uint8_t>>, 4> levels;  ///< per map: mip levels, each with all layers
+};
+/// Pure, thread-safe.
+Result<std::shared_ptr<const PreparedImpostor>> prepareImpostor(const format::NeutralAsset& asset, uint32_t maxTextureSize = 16384);
+
 class ImpostorRenderer {
  public:
   static Result<ImpostorRenderer> create(rhi::Device& device);
@@ -56,6 +68,8 @@ class ImpostorRenderer {
 
   /// Re-packs the asset into one texture-array layer per pose (§2) and uploads it.
   Result<void> setAsset(const format::NeutralAsset& asset);
+  /// Uploads an asset prepared with prepareImpostor (GPU work only).
+  Result<void> setAsset(const PreparedImpostor& prepared);
   bool hasAsset() const;
   /// Clears `target` and draws one instance into it. Instances seen from straight below a
   /// hemisphere asset are not drawn (no horizon view exists there).
