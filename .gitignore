@@ -1,0 +1,7 @@
+build/
+out/
+.vs/
+vcpkg_installed/
+tests/artifacts/
+CMakeUserPresets.json
+imgui.ini
