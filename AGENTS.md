@@ -35,9 +35,11 @@ ImposterEngine is not self-contained. It is tested against files outside this fo
 | `packages/core` | The TypeScript reference reader/writer used by cross-producer tests (needs Node) |
 | `packages/test-assets` | Procedural test models for bake goldens |
 
-**Always move or clone the whole repository**, not only `imposter-engine/`. Inside this folder,
-refer to these files with paths relative to the repository root (CMake: `IE_REPO_ROOT`, set to
-`${CMAKE_SOURCE_DIR}/..`). Never copy them into this folder: a copy would drift from the contract.
+ImposterEngine now lives in its own repository (`github.com/vawiva/imposter-engine`). The files
+above stay in the Impostor Studio repository; clone it anywhere and point CMake at it with the
+`IE_REPO_ROOT` environment variable (default: `${CMAKE_SOURCE_DIR}/..`). On the primary machine
+it is `C:\Users\Admin\old-ti`. Refer to these files only through `IE_REPO_ROOT`. Never copy them
+into this repository: a copy would drift from the contract.
 
 ## 3. Hard rules (never break these)
 

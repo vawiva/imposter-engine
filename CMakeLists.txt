@@ -7,6 +7,19 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# Impostor Studio repository root: format spec, conformance suite, schemas, fixtures, packages/core
+# (AGENTS.md §2). Defaults to the parent folder; override with the IE_REPO_ROOT environment variable.
+if(DEFINED ENV{IE_REPO_ROOT})
+  set(ieRepoRootDefault "$ENV{IE_REPO_ROOT}")
+else()
+  set(ieRepoRootDefault "${CMAKE_SOURCE_DIR}/..")
+endif()
+set(IE_REPO_ROOT "${ieRepoRootDefault}" CACHE PATH "Impostor Studio repository root")
+if(NOT EXISTS "${IE_REPO_ROOT}/docs/03-Asset-Format.md" OR NOT EXISTS "${IE_REPO_ROOT}/conformance/vectors.json")
+  message(WARNING "IE_REPO_ROOT='${IE_REPO_ROOT}' does not contain docs/03-Asset-Format.md and conformance/. "
+                  "Format and conformance tests need it: set the IE_REPO_ROOT environment variable.")
+endif()
+
 find_package(Dawn CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)

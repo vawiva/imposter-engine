@@ -12,7 +12,7 @@ vcpkg baseline `93b43bed`. Build: `win-msvc-debug`. Backend: **D3D12** (hardware
 | `gpu.hello_triangle`: headless Dawn triangle, 64×64 RGBA8 readback | **Pass**: centre `255,0,0,255`, corner `0,0,255,255` |
 | Editor smoke test: `ImposterEngine.exe` opens SDL3 window with ImGui docking shell, closes cleanly | **Pass** (manual, screenshot `tests/artifacts/editor_p0.png`, 16.96 ms/frame = vsync at 59 Hz) |
 | CI on Windows / Linux / macOS (`.github/workflows/ci.yml`) | **Blocked**: no remote; pushing needs the owner's approval. Linux and macOS presets have never run. |
-| Spikes S-F1…S-F4 (Flax), S-G1…S-G3 (Godot) | **Blocked**: they compare against `conformance/` render cases, and the repository root (`conformance/`, `docs/03-Asset-Format.md`, `packages/core`) is not on this machine; `imposter-engine/` currently sits alone in the user's home folder. Godot and Flax are not installed yet. |
+| Spikes S-F1…S-F4 (Flax), S-G1…S-G3 (Godot) | **Blocked**: Godot and Flax are not installed yet. Update (same day): the Impostor Studio repository with `conformance/` is found at `IE_REPO_ROOT=C:\Users\Admin\old-ti`. |
 | clang-format / clang-tidy | **Not run**: no LLVM tools installed; configs are in place. |
 
 **Observed warnings (not failures):** Dawn logs `DynamicLib.Open: d3dcompiler_47.dll Windows
