@@ -8,6 +8,10 @@ add_test(NAME gpu.hello_triangle COMMAND ie_hello_triangle)
 set_tests_properties(gpu.hello_triangle PROPERTIES SKIP_RETURN_CODE 77 LABELS gpu)
 
 # Unit tests: ie::base against conformance/vectors.json, ie::format against packs and fixtures.
+add_executable(ie_bake_parity unit/test_bake_parity.cpp)
+target_link_libraries(ie_bake_parity PRIVATE ie::bake)
+ie_warnings(ie_bake_parity)
+
 add_executable(ie_unit_tests unit/main.cpp unit/test_vectors.cpp unit/test_format.cpp)
 target_link_libraries(ie_unit_tests PRIVATE ie::format doctest::doctest)
 target_compile_definitions(ie_unit_tests PRIVATE IE_REPO_ROOT="${IE_REPO_ROOT}")
@@ -54,5 +58,15 @@ else()
   set_tests_properties(cross.core_reads PROPERTIES SKIP_REGULAR_EXPRESSION "BLOCKED")
 endif()
 set_tests_properties(cross.core_reads PROPERTIES FIXTURES_REQUIRED cross_packs)
+
+# Bake CPU post-processing: byte parity with packages/core on random captures.
+if(IE_NODE)
+  add_test(NAME bake.imageops_reference
+           COMMAND ${IE_NODE} --experimental-transform-types --no-warnings ${CMAKE_CURRENT_SOURCE_DIR}/cross/imageops_ref.mjs
+                   ${IE_REPO_ROOT} ${CMAKE_BINARY_DIR}/imageops)
+  set_tests_properties(bake.imageops_reference PROPERTIES FIXTURES_SETUP imageops_ref)
+  add_test(NAME bake.imageops_parity COMMAND ie_bake_parity ${CMAKE_BINARY_DIR}/imageops)
+  set_tests_properties(bake.imageops_parity PROPERTIES FIXTURES_REQUIRED imageops_ref)
+endif()
 
 add_test(NAME cli.validate_fixture COMMAND imposter validate ${IE_REPO_ROOT}/fixtures/synthetic-impostors.zip)

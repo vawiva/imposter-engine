@@ -1,0 +1,5 @@
+add_library(ie_bake STATIC src/imageops.cpp)
+add_library(ie::bake ALIAS ie_bake)
+target_include_directories(ie_bake PUBLIC include)
+target_link_libraries(ie_bake PUBLIC ie::format)
+ie_warnings(ie_bake)
