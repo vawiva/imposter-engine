@@ -5,6 +5,9 @@
 # move it to the repository root's .github/workflows and set working-directory: imposter-engine.
 name: ci
 on: [push, pull_request]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
