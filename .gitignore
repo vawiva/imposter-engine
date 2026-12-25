@@ -5,3 +5,8 @@ vcpkg_installed/
 tests/artifacts/
 CMakeUserPresets.json
 imgui.ini
+# Large fuzz corpora are regenerated from conformance/ seeds, not committed (see TEST-REPORT)
+tests/fuzz/corpus/pack/*
+!tests/fuzz/corpus/pack/.gitkeep
+tests/fuzz/corpus/json/*
+!tests/fuzz/corpus/json/.gitkeep

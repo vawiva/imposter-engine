@@ -48,3 +48,32 @@ investigating for RenderDoc comparisons.
 | `bake.demo.*` + `bake.core_reads`: all 6 demo assets baked to PNG and WebP packs; these and the 4 reference bakes read by `packages/core` `readPack` | **Pass** (16 packs) |
 | Bake times (debug build, balanced preset unless noted) | DamagedHelmet 64 frames 2.29 s + 1.27 s PNG encode; walker 288 frames 1.49 s; l-shape 64 frames 0.77 s |
 | Render cases drawn from C++-baked packs vs references | **Not run**: needs the impostor renderer (P5) or a headless TypeScript runtime |
+
+## 2026-12-25 — Phase 1 fuzzing (gate item: 1 h per target without a crash)
+
+libFuzzer + AddressSanitizer (MSVC 19.44, preset `win-msvc-fuzz`, RelWithDebInfo), seeds from
+`conformance/packs`, `fixtures/` and C++-written packs, all four targets in parallel for 3601 s:
+
+| Target | Executions | New coverage units | Result |
+|---|---|---|---|
+| `fuzz_pack` (whole reader) | 1 134 218 | 742 | **Pass**: no crash, no ASan report |
+| `fuzz_json` (strict JSON + manifest + silhouette) | 8 208 142 | 13 345 | **Pass** |
+| `fuzz_png` | 264 610 528 | 273 | **Pass** |
+| `fuzz_webp` (header checks + libwebp) | 139 487 533 | 50 | **Pass** |
+
+The PNG and WebP corpora are committed under `tests/fuzz/corpus/`. The pack (11 MB after
+`-merge=1`) and JSON (4 MB) corpora are not: they grow from the 100–300 KB reference packs and
+are regenerated from the seeds. This deviates from "corpus kept in the repo" (architecture §12).
+
+## 2026-12-25 — Render conformance (`ie::render`)
+
+`ie_render_conformance`, all 80 cases of `conformance/cases.json`, tolerances from the file
+(IoU ≥ 0.95, mean |Δ| ≤ 6, bad pixels ≤ 4 %). RTX 4060 Ti, D3D12, driver 32.0.16.1088.
+
+| Packs | Result |
+|---|---|
+| Reference packs (`conformance/packs`) | **Pass** 80/80: worst IoU 0.9949, mean 2.30, bad 3.59 % |
+| C++ bakes of the same sources (phase 2 gate) | **Pass** 80/80: worst IoU 0.9887, mean 2.40, bad 3.85 % |
+
+The worst case (`hemi-strips-az215-el75-albedo`) sits close to the 4 % bad-pixel limit. Not yet
+implemented in `ie::render`: strip proxies, LOD dither windows, clip cross-fades, emissive output.
